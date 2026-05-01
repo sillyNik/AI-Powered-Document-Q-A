@@ -8,11 +8,11 @@ PyMuPDF==1.24.5
 # Vector database (runs in-process, no server needed)
 chromadb==0.5.3
 
-# Embeddings
-openai==1.35.3
-
 # LLM for answering
-google-generativeai==0.7.2
+anthropic==0.52.0
+
+# Local embeddings (lightweight, fast)
+fastembed==0.6.1
 
 # Request validation
 pydantic==2.7.4

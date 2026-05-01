@@ -4,14 +4,14 @@ PDF Q&A Backend — FastAPI
 HOW IT WORKS:
 1. User uploads a PDF via POST /upload
 2. We extract text from every page using PyMuPDF
-3. We split the text into overlapping chunks (e.g. 500 chars each)
-4. Each chunk is converted into a vector embedding using sentence-transformers (local, free)
+3. We split the text into overlapping chunks (e.g. 1500 chars each)
+4. Each chunk is converted into a vector embedding using Hugging Face Inference API (free)
 5. All embeddings are stored in ChromaDB (an in-memory vector database)
 6. When the user asks a question via POST /ask:
    a. We embed the question too
    b. We search ChromaDB for the top-N most similar chunks (semantic search)
-   c. We send those chunks + the question to Gemini as context
-   d. Gemini answers using only that context — this is RAG!
+   c. We send those chunks + the question to Claude as context
+   d. Claude answers using only that context — this is RAG!
 """
 
 import os
@@ -21,13 +21,14 @@ from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 import chromadb
-import google.generativeai as genai
+import anthropic
 
-from sentence_transformers import SentenceTransformer
-embed_model = SentenceTransformer("all-MiniLM-L6-v2")
+# Configure Anthropic
+client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
 
-# Configure Gemini
-genai.configure(api_key=os.environ["GEMINI_API_KEY"])
+# Local embeddings (lightweight, no API key needed)
+from fastembed import TextEmbedding
+embed_model = TextEmbedding("BAAI/bge-small-en-v1.5")  # fast, ~50MB download on first run
 
 # ─────────────────────────────────────────
 # App Setup
@@ -68,7 +69,8 @@ def chunk_text(text: str, chunk_size: int = 1500, overlap: int = 100) -> list[st
 
 
 def embed_texts(texts: list[str]) -> list[list[float]]:
-    return embed_model.encode(texts, batch_size=32, show_progress_bar=False).tolist()
+    """Generate embeddings locally using fastembed (fast, no API needed)."""
+    return [embedding.tolist() for embedding in embed_model.embed(texts)]
 
 
 # ─────────────────────────────────────────
@@ -121,7 +123,7 @@ async def ask_question(body: QuestionRequest):
 
     results = collection.query(
         query_embeddings=[question_embedding],
-        n_results=5,
+        n_results=min(5, collection.count()),
     )
     relevant_chunks = results["documents"][0]
     context = "\n\n---\n\n".join(relevant_chunks)
@@ -137,9 +139,12 @@ USER QUESTION:
 
 Answer concisely and accurately based on the context above."""
 
-    model = genai.GenerativeModel("gemini-2.0-flash")
-    response = model.generate_content(prompt)
-    answer = response.text
+    response = client.messages.create(
+        model="claude-sonnet-4-6",
+        max_tokens=1024,
+        messages=[{"role": "user", "content": prompt}],
+    )
+    answer = response.content[0].text
 
     return {
         "answer": answer,

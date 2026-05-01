@@ -10,7 +10,7 @@
 PDF Upload
   ├── Extract text (PyMuPDF)
   ├── Split into 1500-char overlapping chunks
-  ├── Embed each chunk (sentence-transformers, runs locally)
+  ├── Embed each chunk (Gemini embedding-001 API)
   └── Store vectors in ChromaDB (in-memory)
 
 User Question
@@ -29,7 +29,7 @@ User Question
 | Frontend | React 18 + Vite |
 | Backend | FastAPI (Python) |
 | PDF Parsing | PyMuPDF |
-| Embeddings | sentence-transformers (`all-MiniLM-L6-v2`) — free, runs locally |
+| Embeddings | Google Gemini `embedding-001` |
 | Vector DB | ChromaDB (in-memory) |
 | LLM | Google Gemini 2.0 Flash |
 
